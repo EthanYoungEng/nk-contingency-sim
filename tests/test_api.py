@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from nk_sim.api import app
@@ -46,6 +47,31 @@ def test_simulate_endpoint_exhaustive_k1():
 def test_simulate_endpoint_rejects_invalid_k():
     response = client.post("/simulate", json={"k": 0})
     assert response.status_code == 422
+
+
+def test_simulate_endpoint_python_and_cpp_backends():
+    body = {
+        "k": 1,
+        "workers": 1,
+        "mode": "exhaustive",
+        "include_mitigations": False,
+        "max_ranked": 5,
+    }
+    python_response = client.post("/simulate", json={**body, "backend": "python"})
+    assert python_response.status_code == 200
+    assert python_response.json()["backend"] == "python"
+
+    health = client.get("/health").json()
+    if not health["cpp_available"]:
+        pytest.skip("C++ backend is not compiled")
+    cpp_response = client.post("/simulate", json={**body, "backend": "cpp", "workers": 2})
+    assert cpp_response.status_code == 200
+    assert cpp_response.json()["backend"] == "cpp"
+    assert cpp_response.json()["n_contingencies"] == python_response.json()["n_contingencies"]
+    assert (
+        cpp_response.json()["ranked"][0]["failed_edges"]
+        == python_response.json()["ranked"][0]["failed_edges"]
+    )
 
 
 def test_simulate_endpoint_seeded_sample():

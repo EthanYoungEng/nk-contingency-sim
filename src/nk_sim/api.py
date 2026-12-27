@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI, HTTPException
 
 from nk_sim import __version__
+from nk_sim.backend import backend_info
 from nk_sim.engine import SimulationConfig, run_simulation
 from nk_sim.schemas import (
     HealthResponse,
@@ -27,7 +28,14 @@ def create_app() -> FastAPI:
 
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
-        return HealthResponse(status="ok", service="nk-contingency-sim", version=__version__)
+        info = backend_info()
+        return HealthResponse(
+            status="ok",
+            service="nk-contingency-sim",
+            version=__version__,
+            cpp_available=bool(info["cpp_available"]),
+            default_backend=info["default_backend"],  # type: ignore[arg-type]
+        )
 
     @app.get("/networks/benchmark", response_model=NetworkResponse)
     def get_benchmark() -> NetworkResponse:
@@ -46,6 +54,7 @@ def create_app() -> FastAPI:
                     sample_size=request.sample_size,
                     max_ranked=request.max_ranked,
                     include_mitigations=request.include_mitigations,
+                    backend=request.backend,
                 )
             )
         except ValueError as exc:

@@ -8,7 +8,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     OPENBLAS_NUM_THREADS=1 \
     MKL_NUM_THREADS=1
 
-COPY pyproject.toml README.md LICENSE ./
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends g++ \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY pyproject.toml setup.py MANIFEST.in README.md LICENSE ./
+COPY cpp ./cpp
 COPY src ./src
 
 RUN pip install --no-cache-dir .

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from nk_sim.contingency import evaluate_contingency
+from nk_sim.dispatch import evaluate_contingency
 from nk_sim.ranking import rank_contingencies
 from nk_sim.topology import Network
 from nk_sim.types import ContingencyResult, MitigationCandidate, MitigationResult
@@ -102,6 +102,7 @@ def evaluate_mitigations(
     ranked: list[ContingencyResult],
     scenario_limit: int = DEFAULT_SCENARIO_LIMIT,
     candidate_limit: int = DEFAULT_CANDIDATE_LIMIT,
+    backend: str = "python",
 ) -> list[MitigationResult]:
     """Score upgrades by total risk reduction on the worst baseline scenarios."""
     scenarios = rank_contingencies(ranked, limit=min(scenario_limit, len(ranked)))
@@ -113,7 +114,9 @@ def evaluate_mitigations(
         upgraded_risk = 0.0
         for scenario in scenarios:
             # Redundancy adds an edge, so original failed-edge indices remain valid.
-            upgraded_risk += evaluate_contingency(upgraded, scenario.failed_edges).risk_score
+            upgraded_risk += evaluate_contingency(
+                upgraded, scenario.failed_edges, backend=backend
+            ).risk_score
         reduction = baseline_risk - upgraded_risk
         scored.append(
             MitigationResult(

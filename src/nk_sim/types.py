@@ -105,6 +105,7 @@ class SimulationReport:
     sample_size: int | None
     workers: int
     batch_size: int
+    backend: str
     n_contingencies: int
     summary: dict[str, Any] = field(default_factory=dict)
     ranked: list[dict[str, Any]] = field(default_factory=list)

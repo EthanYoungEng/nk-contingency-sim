@@ -47,6 +47,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Skip capacity and redundancy scoring",
     )
     run.add_argument("--output", type=Path, default=Path("report.json"), help="Report path")
+    run.add_argument(
+        "--backend",
+        choices=("auto", "python", "cpp"),
+        default="auto",
+        help="Solver backend: auto selects cpp when the extension is compiled",
+    )
 
     sub.add_parser("benchmark-network", help="Print the built-in 20-node / 32-edge network as JSON")
     return parser
@@ -73,6 +79,7 @@ def main(argv: list[str] | None = None) -> int:
                     sample_size=args.sample_size,
                     max_ranked=args.max_ranked,
                     include_mitigations=not args.no_mitigations,
+                    backend=args.backend,
                 )
             )
         except ValueError as exc:
@@ -81,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
         args.output.write_text(json.dumps(report.to_dict(), indent=2) + "\n", encoding="utf-8")
         print(
             f"Wrote {report.n_contingencies} contingencies "
-            f"(k={report.k}, mode={report.mode}) to {args.output}"
+            f"(k={report.k}, mode={report.mode}, backend={report.backend}) to {args.output}"
         )
         return 0
 

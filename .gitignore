@@ -29,5 +29,8 @@ htmlcov/
 
 # Local outputs
 report.json
+report-python.json
+report-cpp.json
 benchmarks/results.json
 *.log
+.venv/

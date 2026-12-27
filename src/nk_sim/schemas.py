@@ -11,6 +11,8 @@ class HealthResponse(BaseModel):
     status: Literal["ok"]
     service: str
     version: str
+    cpp_available: bool
+    default_backend: Literal["python", "cpp"]
 
 
 class NodeModel(BaseModel):
@@ -48,6 +50,7 @@ class SimulateRequest(BaseModel):
     sample_size: int = Field(default=512, ge=1, le=20_000)
     max_ranked: int = Field(default=25, ge=1, le=500)
     include_mitigations: bool = True
+    backend: Literal["auto", "python", "cpp"] = "auto"
 
 
 class ContingencyModel(BaseModel):
@@ -82,6 +85,7 @@ class SimulateResponse(BaseModel):
     sample_size: int | None
     workers: int
     batch_size: int
+    backend: str
     n_contingencies: int
     summary: dict[str, Any]
     ranked: list[ContingencyModel]
