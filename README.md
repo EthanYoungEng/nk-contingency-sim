@@ -40,6 +40,40 @@ flowchart LR
     MIT --> API
 ```
 
+## Engineering Workflow: Two-Stage Screening & Validation
+
+This repository implements **Stage 1**: a fast linearized screen that ranks thousands of N-k outages. Stage 2 is the intended follow-on check, where a full nonlinear AC solver inspects only the shortlisted cases.
+
+```mermaid
+flowchart TD
+    NET[Synthetic IEEE-style network<br/>nodes, edges, generation, demand]
+    S1["Stage 1 — Fast surrogate / linearized screening<br/>cpp/nk_core.cpp: C++20 + OpenMP<br/>Island-aware Bθ = P flow, sequential cascade,<br/>exhaustive N-k sweep"]
+    RANK[Rank worst-case outages,<br/>islanding, and unserved demand]
+    SHORT[Shortlist top-ranked scenarios]
+    S2["Stage 2 — High-fidelity validation<br/>Full nonlinear 3-phase AC solver<br/>OpenDSS / PSS®E / Synergi Electric"]
+    DETAIL[Voltage drop, reactive power Q, line losses,<br/>phase imbalance, regulators, LTCs,<br/>capacitors, and protection]
+
+    NET --> S1 --> RANK --> SHORT --> S2 --> DETAIL
+```
+
+**Stage 1 — Fast surrogate / linearized screening (this C++20 + OpenMP kernel).** `cpp/nk_core.cpp` removes the failed edges, finds islands with union-find, balances each island by proportional generation curtailment or demand shedding, and solves a DC-style `B θ = P` system with dense Gaussian elimination. Edge flow is `(θ_u − θ_v) / x_uv`. Thermal stress is `|flow| / capacity`. Overloaded edges trip in successive cascade stages, up to 32 steps. The same kernel then sweeps exhaustive N-k combinations on OpenMP threads, or `std::thread` when OpenMP is unavailable. On this VM the 4-thread C++ path evaluated the exhaustive `k=3` set at **94,521 contingencies/s**, ranking worst-case outages, islanding, and unserved demand across 4,960 combinations.
+
+**Stage 2 — High-fidelity validation (full nonlinear 3-phase AC solver).** After Stage 1 ranks the combinatorial set, a production AC solver such as OpenDSS, PSS®E, or Synergi Electric can re-solve only the shortlisted scenarios. That second pass is the right place for voltage drop, reactive power (Q), line losses, phase imbalance, and discrete controls: regulators, load-tap changers, capacitors, and protection. This repository ships the Stage 1 engine and the ranked shortlist; it does not embed a nonlinear AC solver.
+
+| Dimension | Stage 1: `cpp/nk_core.cpp` | Stage 2: full nonlinear AC solvers |
+| --- | --- | --- |
+| Physics model | Linearized DC-style real-power flow; island balance by curtailment or load shed | Nonlinear 3-phase AC power flow with voltage and reactive power |
+| Solver method | Dense Gaussian elimination on each island Laplacian; sequential overload cascade | Iterative AC power flow, typically Newton-Raphson or current injection |
+| Modeling scope | Edge capacity, impedance, nodal generation/demand, islanding, cascade trips | Voltage drop, Q, losses, phase imbalance, regulators, LTCs, capacitors, protection |
+| Role / throughput | Exhaustive combinatorial screening; 94,521 scenarios/s on 4 threads for `k=3` | Targeted validation of the top-ranked shortlist |
+
+### Development & Verification Workflow
+
+- Implement the Python/NumPy solver first (`src/nk_sim/solver.py`, `cascade.py`) so the island, flow, and cascade rules stay readable and reviewable.
+- Port the same rules to the C++20/OpenMP kernel and lock numerical agreement with `tests/test_parity.py`: island sets, overload counts, cascade trips, and flows within `1e-8` on unit cases plus exhaustive `k=2` and `k=3` sweeps.
+- Measure both backends with `nk-sim run --backend python|cpp` and `python benchmarks/bench_parallel.py`, and record the wall time, throughput, and speedup in this README.
+- Ship through GitHub Actions CI, which compiles the extension and runs `ruff` plus `pytest` on Python 3.11 and 3.12.
+
 ## What the simulator computes
 
 1. **Topology.** Each undirected edge has a capacity and an impedance/weight. Each node has generation and demand. The built-in benchmark is connected, power-balanced at 360 units, and includes two degree-2 nodes so selected N-2 cuts create islands.
